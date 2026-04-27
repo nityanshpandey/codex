@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude.IDE — AI-Powered Code Editor</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      CLAUDE.IDE
+    </div>
+
+    <div class="tabs" id="tabBar"></div>
+
+    <div class="topbar-actions">
+      <select id="langSelect" title="Language">
+        <option value="python">Python</option>
+        <option value="javascript">JavaScript</option>
+        <option value="typescript">TypeScript</option>
+        <option value="go">Go</option>
+        <option value="rust">Rust</option>
+        <option value="cpp">C++</option>
+        <option value="java">Java</option>
+        <option value="bash">Bash</option>
+      </select>
+      <button class="run-btn" id="runBtn" onclick="runCode()">▶ Run</button>
+      <button class="icon-btn" title="New file" onclick="newFile()">＋</button>
+      <button class="icon-btn" title="Save (Ctrl+S)" onclick="saveCurrentFile()">💾</button>
+    </div>
+  </div>
+
+  <!-- MAIN LAYOUT -->
+  <div class="main">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">
+          Explorer
+          <button class="sidebar-btn" onclick="newFile()" title="New file">＋</button>
+        </div>
+        <div id="fileList"></div>
+      </div>
+
+      <div class="sidebar-section" style="border-top:1px solid var(--border);margin-top:4px">
+        <div class="sidebar-title">AI Actions</div>
+        <div class="file-item" onclick="triggerAI('explain')"><span class="file-icon">💡</span>Explain code</div>
+        <div class="file-item" onclick="triggerAI('refactor')"><span class="file-icon">✨</span>Refactor</div>
+        <div class="file-item" onclick="triggerAI('test')"><span class="file-icon">🧪</span>Generate tests</div>
+        <div class="file-item" onclick="triggerAI('fix')"><span class="file-icon">🔴</span>Fix bugs</div>
+        <div class="file-item" onclick="triggerAI('docs')"><span class="file-icon">📝</span>Add docstrings</div>
+        <div class="file-item" onclick="triggerAI('optimize')"><span class="file-icon">⚡</span>Optimize</div>
+        <div class="file-item" onclick="triggerAI('security')"><span class="file-icon">🔒</span>Security review</div>
+      </div>
+    </div>
+
+    <!-- EDITOR + AI PANEL -->
+    <div class="editor-area">
+      <div class="editor-pane">
+        <!-- CODE EDITOR -->
+        <div class="editor-wrap">
+          <div class="line-nums" id="lineNums"></div>
+          <div class="code-area" id="codeArea">
+            <div class="code-display" id="highlight"></div>
+            <textarea
+              class="code-input"
+              id="codeInput"
+              spellcheck="false"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              oninput="onCodeChange()"
+              onscroll="syncScroll(this)"
+              onkeydown="handleEditorKey(event)"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- AI PANEL -->
+        <div class="ai-panel" id="aiPanel">
+          <div class="ai-header">
+            <span class="ai-badge">AI</span>
+            <span style="color:var(--text)">Claude Assistant</span>
+            <span id="aiStatus" class="ai-status ready">● ready</span>
+          </div>
+          <div class="ai-body" id="aiBody">
+            <div class="ai-msg claude">
+              👋 Hi! I'm Claude, your AI coding partner.<br><br>
+              I can <strong>explain</strong>, <strong>refactor</strong>, <strong>debug</strong>, and <strong>generate code</strong> — just ask, or use the quick actions on the left.
+            </div>
+          </div>
+          <div class="ai-action-bar">
+            <span class="ai-action" onclick="triggerAI('explain')">explain</span>
+            <span class="ai-action" onclick="triggerAI('fix')">fix bugs</span>
+            <span class="ai-action" onclick="triggerAI('refactor')">refactor</span>
+            <span class="ai-action" onclick="triggerAI('test')">gen tests</span>
+            <span class="ai-action" onclick="triggerAI('optimize')">optimize</span>
+          </div>
+          <div class="ai-footer">
+            <textarea
+              class="ai-input"
+              id="aiInput"
+              placeholder="Ask Claude anything about your code..."
+              rows="2"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendAI()}"
+            ></textarea>
+            <button class="ai-send" onclick="sendAI()" title="Send (Enter)">↑</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM PANEL: TERMINAL + OUTPUT -->
+      <div class="bottom-panel">
+        <div class="terminal" id="terminal">
+          <div class="panel-header">
+            <span class="panel-tab active" onclick="switchPanel('terminal', this)">Terminal</span>
+            <span class="panel-tab" onclick="switchPanel('output', this)">Output</span>
+            <span class="panel-tab" onclick="switchPanel('problems', this)">Problems</span>
+            <button class="panel-clear" onclick="clearTerminal()">✕ clear</button>
+          </div>
+          <div class="terminal-body" id="termBody"></div>
+          <div class="t-input-row">
+            <span class="t-prompt">$</span>
+            <input class="t-input" id="termInput" placeholder="enter command..." onkeydown="handleTermCmd(event)" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <span class="status-item"><span class="status-dot"></span> Claude connected</span>
+    <span class="status-item" id="statusLang">Python 3</span>
+    <span class="status-item" id="cursorPos">Ln 1, Col 1</span>
+    <span class="status-item" id="statusFile">main.py</span>
+    <span class="status-item" style="margin-left:auto" id="statusEncoding">UTF-8 · spaces:4</span>
+  </div>
+
+  <!-- NEW FILE MODAL -->
+  <div class="modal-backdrop" id="newFileModal" style="display:none" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-title">New File</div>
+      <input class="modal-input" id="newFileName" placeholder="filename.py" onkeydown="if(event.key==='Enter')createNewFile()" />
+      <div class="modal-actions">
+        <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+        <button class="modal-ok" onclick="createNewFile()">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/languages.js"></script>
+  <script src="js/highlight.js"></script>
+  <script src="js/filesystem.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/terminal.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
